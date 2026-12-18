@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FOURFALL — Duel of the Four Suits</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  :root{
+    --ember:#ff5a3c; --ember2:#ffb03a; --tide:#2ea8ff; --tide2:#37e0d8;
+    --grove:#3ddc74; --grove2:#b8e62e; --astral:#ffc93c; --astral2:#ff8ad8;
+    --ink:#f4ead8; --dim:#b9a888;
+  }
+  body{
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; color:var(--ink);
+    min-height:100vh; overflow:hidden;
+    background:
+      radial-gradient(900px 480px at 50% -8%, #4a2b6e 0%, transparent 60%),
+      radial-gradient(700px 500px at 12% 110%, #123a4d 0%, transparent 55%),
+      radial-gradient(700px 500px at 88% 110%, #4d1f12 0%, transparent 55%),
+      linear-gradient(180deg,#17102b 0%,#1d1436 45%,#120c22 100%);
+  }
+  body::before{ /* starfield */
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.55;
+    background-image:
+      radial-gradient(2px 2px at 8% 18%, #fff8, transparent), radial-gradient(1.5px 1.5px at 22% 8%, #fff7, transparent),
+      radial-gradient(2px 2px at 38% 14%, #ffe9b0aa, transparent), radial-gradient(1.5px 1.5px at 57% 6%, #fff7, transparent),
+      radial-gradient(2px 2px at 71% 16%, #bfe3ffaa, transparent), radial-gradient(1.5px 1.5px at 86% 9%, #fff7, transparent),
+      radial-gradient(2px 2px at 94% 24%, #ffd0e8aa, transparent), radial-gradient(1.5px 1.5px at 15% 34%, #fff5, transparent),
+      radial-gradient(1.5px 1.5px at 90% 42%, #fff5, transparent), radial-gradient(2px 2px at 47% 26%, #fff6, transparent);
+  }
+  #stage{ position:relative; width:min(1280px,100vw); height:100vh; margin:0 auto; padding:14px 22px 10px;
+    display:flex; flex-direction:column; }
+  /* ---------- top bar ---------- */
+  #topbar{ display:flex; align-items:center; justify-content:space-between; }
+  #logo{ font-size:26px; font-weight:900; letter-spacing:4px;
+    background:linear-gradient(90deg,var(--ember2),var(--astral),var(--grove),var(--tide));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 2px 6px #000a); }
+  #logo small{ display:block; font-size:10px; letter-spacing:5px; color:var(--dim); -webkit-text-fill-color:var(--dim); }
+  .pill{ background:#ffffff14; border:1px solid #ffffff2e; border-radius:999px; padding:6px 14px;
+    font-size:13px; font-weight:700; letter-spacing:1px; backdrop-filter:blur(3px); }
+  .pill b{ color:var(--astral); }
+  /* ---------- heroes ---------- */
+  .hero{ display:flex; align-items:center; gap:16px; }
+  .portrait{ width:78px; height:78px; border-radius:50%; flex:none; position:relative;
+    display:flex; align-items:center; justify-content:center; font-size:46px;
+    border:3px solid #ffffff55; box-shadow:0 6px 22px #000c, inset 0 -14px 24px #0007, inset 0 10px 18px #fff3; }
+  #foeFace{ background:radial-gradient(circle at 35% 30%, #b06ee8, #5b2385 62%, #2c0f47); }
+  #youFace{ background:radial-gradient(circle at 35% 30%, #ffd98a, #e07b2a 60%, #7a3410); }
+  .heroInfo{ min-width:258px; }
+  .heroName{ font-size:21px; font-weight:900; letter-spacing:1.5px; text-shadow:0 2px 6px #000; }
+  .heroName span{ font-size:12px; color:var(--dim); letter-spacing:2px; margin-left:8px; }
+  .hpbar{ margin-top:6px; width:252px; height:22px; border-radius:11px; background:#00000088;
+    border:1.5px solid #ffffff40; overflow:hidden; position:relative; box-shadow:inset 0 2px 6px #000; }
+  .hpfill{ height:100%; border-radius:11px; transition:width .55s cubic-bezier(.2,.9,.3,1); }
+  #foeHpFill{ background:linear-gradient(90deg,#8b3dff,#d14dff,#ff5a8a); }
+  #youHpFill{ background:linear-gradient(90deg,#2ea84f,#7ee03c,#c8f542); }
+  .hptext{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:13px; font-weight:900; letter-spacing:1px; text-shadow:0 1px 3px #000; }
+  .badges{ display:flex; gap:8px; margin-top:7px; }
+  .badge{ font-size:12.5px; font-weight:800; padding:3px 10px; border-radius:999px; background:#00000066; border:1px solid #ffffff33; }
+  .badge.shield{ color:#9fd8ff; } .badge.energy{ color:#ffe27a; }
+  #intent{ margin-left:auto; text-align:right; max-width:430px; }
+  #intent .tag{ display:inline-block; background:linear-gradient(90deg,#7a1f3d,#a8234f); border:1px solid #ff8ab0;
+    color:#ffd9e6; font-weight:900; font-size:13px; letter-spacing:1px; padding:5px 14px; border-radius:999px;
+    box-shadow:0 4px 16px #a8234f66; }
+  #intent p{ margin-top:6px; font-size:14.5px; color:#f0dcc0; text-shadow:0 1px 4px #000; }
+  #intent p b{ color:#ff9db8; }
+  /* opponent hand (backs) */
+  #foeHand{ display:flex; gap:7px; margin-left:26px; }
+  .back{ width:52px; height:74px; border-radius:8px; flex:none; transform:rotate(-3deg);
+    background:repeating-linear-gradient(45deg,#3a2166 0 7px,#2c1850 7px 14px);
+    border:2px solid #c9a6ff88; box-shadow:0 5px 14px #000a; position:relative; }
+  .back::after{ content:"✦"; font-size:30px; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:22px; color:#ffe9a8; text-shadow:0 0 8px #ffc93c; }
+  .back:nth-child(even){ transform:rotate(3deg) translateY(3px); }
+  /* ---------- table middle ---------- */
+  #table{ flex:1; display:flex; align-items:center; justify-content:space-between; gap:18px; padding:4px 6px; }
+  .pile{ text-align:center; width:104px; flex:none; }
+  .pileCard{ width:84px; height:118px; margin:0 auto; border-radius:11px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:2px; font-weight:900;
+    background:repeating-linear-gradient(45deg,#33205c 0 9px,#261647 9px 18px);
+    border:2.5px solid #c9a6ff99; box-shadow:0 8px 22px #000b; }
+  .pileCard .big{ font-size:34px; color:#ffe9a8; text-shadow:0 0 12px #ffc93c; }
+  .pileCard .num{ font-size:22px; }
+  .pile label{ display:block; margin-top:7px; font-size:11px; letter-spacing:2.5px; color:var(--dim); font-weight:800; }
+  #discardPile .pileCard{ background:linear-gradient(160deg,#3d3350,#241d33); border-color:#ffffff44; }
+  #center{ flex:1; text-align:center; position:relative; }
+  #center::before{ content:"▲ ● ◆ ★"; position:absolute; left:50%; top:46%; transform:translate(-50%,-50%);
+    font-size:120px; letter-spacing:26px; color:#ffffff0d; font-weight:900; pointer-events:none; white-space:nowrap; }
+  #chain{ display:inline-flex; align-items:center; gap:12px; padding:9px 22px; border-radius:999px;
+    background:#00000070; border:2px solid #ffffff2e; font-weight:900; letter-spacing:1px; font-size:16px;
+    transition:all .25s; }
+  #chain.hot{ border-color:var(--astral); box-shadow:0 0 26px #ffc93c88, inset 0 0 18px #ffc93c33; transform:scale(1.06); }
+  #chain .suits{ font-size:20px; letter-spacing:4px; }
+  #log{ margin:14px auto 0; max-width:640px; min-height:52px; font-size:16.5px; line-height:1.45;
+    color:#f6e8cd; text-shadow:0 1px 5px #000; }
+  #log b{ color:var(--astral); }
+  #played{ display:flex; justify-content:center; gap:10px; margin-top:8px; min-height:86px; }
+  .playedCard{ width:62px; height:86px; border-radius:9px; padding:5px 6px; text-align:left; position:relative;
+    border:2px solid #ffffff88; box-shadow:0 8px 20px #000c; animation:slam .32s cubic-bezier(.2,1.6,.4,1); }
+  .playedCard .pv{ font-size:21px; font-weight:900; text-shadow:0 1px 3px #0009; }
+  .playedCard .pn{ font-size:9.5px; font-weight:800; line-height:1.15; text-shadow:0 1px 3px #0009; }
+  .playedCard .ps{ position:absolute; right:6px; bottom:3px; font-size:19px; }
+  @keyframes slam{ from{ transform:translateY(46px) scale(1.5) rotate(-6deg); opacity:0; } }
+  /* ---------- player hand ---------- */
+  #youRow{ display:flex; align-items:flex-end; justify-content:space-between; gap:16px; }
+  #hand{ display:flex; gap:10px; justify-content:center; flex:1; padding-top:6px; }
+  .card{ width:136px; height:202px; border-radius:15px; padding:9px 11px; position:relative; cursor:pointer;
+    border:2.5px solid #ffffff90; box-shadow:0 12px 28px #000c, inset 0 0 0 2px #00000038;
+    transition:transform .16s, box-shadow .16s, filter .16s; text-align:left; color:#fff; }
+  .card:hover{ transform:translateY(-20px) scale(1.045); z-index:5; }
+  .card.cant{ filter:grayscale(.75) brightness(.62); cursor:not-allowed; }
+  .card.cant:hover{ transform:none; }
+  .card .cost{ position:absolute; top:-11px; left:-11px; width:38px; height:38px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #fff3b0, #ffc93c 55%, #c47f00);
+    border:2.5px solid #fff8; color:#4d2c00; font-size:20px; font-weight:900;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px #000a; z-index:2; }
+  .card .suitTag{ position:absolute; top:8px; right:10px; font-size:21px; text-shadow:0 1px 4px #000a; }
+  .card h3{ font-size:15.5px; padding-left:24px; font-weight:900; letter-spacing:.3px; line-height:1.12; min-height:37px;
+    text-shadow:0 1.5px 4px #000c; padding-right:20px; }
+  .card .art{ height:76px; border-radius:10px; margin:5px 0 7px; position:relative; overflow:hidden;
+    border:1.5px solid #ffffff66; display:flex; align-items:center; justify-content:center; }
+  .card .art .glyph{ font-size:52px; filter:drop-shadow(0 4px 8px #000b); }
+  .card .art::after{ content:""; position:absolute; inset:0;
+    background:radial-gradient(circle at 50% 118%, #ffffff55, transparent 58%); }
+  .card .rules{ font-size:13px; line-height:1.32; font-weight:700; text-shadow:0 1px 3px #000d; min-height:52px; }
+  .card .rules b{ font-size:16px; }
+  .card .foot{ position:absolute; left:11px; right:11px; bottom:7px; display:flex; justify-content:space-between;
+    font-size:10px; font-weight:900; letter-spacing:1.6px; opacity:.92; text-shadow:0 1px 3px #000; }
+  .suit-ember { background:linear-gradient(165deg,#8f2410,#d63c17 52%,#7a1a08); }
+  .suit-ember .art{ background:radial-gradient(circle at 50% 85%, #ffd23c, #ff7a2a 45%, #a81f05 82%); }
+  .suit-tide  { background:linear-gradient(165deg,#0b3f73,#1273c4 52%,#083058); }
+  .suit-tide .art{ background:radial-gradient(circle at 50% 18%, #bffcff, #2ea8ff 48%, #0a3d75 85%); }
+  .suit-grove { background:linear-gradient(165deg,#0f5c2e,#1f9d4d 52%,#0a4020); }
+  .suit-grove .art{ background:radial-gradient(circle at 50% 20%, #eaffb0, #54d95e 48%, #116b33 85%); }
+  .suit-astral{ background:linear-gradient(165deg,#6b4a00,#c9930a 52%,#5c2a63); }
+  .suit-astral .art{ background:radial-gradient(circle at 50% 30%, #fff6c8, #ffb03a 42%, #8a3d9e 88%); }
+  #endTurn{ flex:none; width:130px; height:104px; border-radius:18px; border:2.5px solid #ffe9a8;
+    background:linear-gradient(180deg,#ffb03a,#e06a12); color:#3d1c00; cursor:pointer;
+    font-family:inherit; box-shadow:0 10px 26px #e06a1255, inset 0 2px 0 #fff9; transition:transform .15s; }
+  #endTurn:hover{ transform:translateY(-3px) scale(1.03); }
+  #endTurn .t{ font-size:21px; font-weight:900; letter-spacing:1px; }
+  #endTurn .s{ font-size:11.5px; font-weight:800; opacity:.8; margin-top:3px; }
+  #hint{ text-align:center; font-size:12.5px; color:var(--dim); padding:7px 0 2px; letter-spacing:.4px; }
+  #hint b{ color:var(--ink); }
+  .shake{ animation:shake .4s; }
+  @keyframes shake{ 20%{transform:translateX(-7px)} 45%{transform:translateX(6px)} 70%{transform:translateX(-4px)} }
+  .floater{ position:fixed; font-size:34px; font-weight:900; pointer-events:none; z-index:40;
+    text-shadow:0 2px 8px #000; animation:floatUp 1.05s ease-out forwards; }
+  @keyframes floatUp{ to{ transform:translateY(-74px); opacity:0; } }
+  /* ---------- overlays ---------- */
+  .overlay{ position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(820px 520px at 50% 42%, #2c1a55e8, #0d0820f2); backdrop-filter:blur(2px); }
+  .panel{ text-align:center; max-width:860px; padding:30px 44px; }
+  .panel h1{ font-size:74px; font-weight:900; letter-spacing:9px; line-height:1;
+    background:linear-gradient(90deg,var(--ember2),var(--astral),var(--grove),var(--tide));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 4px 14px #000); }
+  .panel .sub{ font-size:17px; letter-spacing:6px; color:var(--dim); font-weight:800; margin-top:8px; }
+  .suitRow{ display:flex; gap:14px; justify-content:center; margin:26px 0 6px; }
+  .suitBox{ width:172px; border-radius:15px; padding:14px 12px 12px; border:2px solid #ffffff55;
+    box-shadow:0 10px 26px #000b; text-align:center; }
+  .suitBox .ic{ font-size:40px; } .suitBox h4{ font-size:16px; letter-spacing:2px; margin:5px 0 4px; }
+  .suitBox p{ font-size:12.5px; line-height:1.4; color:#fffdf4; font-weight:600; }
+  .howto{ margin:18px auto 4px; max-width:700px; font-size:15.5px; line-height:1.55; color:#f0e2c8; }
+  .howto b{ color:var(--astral); }
+  .bigBtn{ margin-top:24px; font-family:inherit; font-size:23px; font-weight:900; letter-spacing:2px;
+    padding:15px 54px; border-radius:999px; border:2.5px solid #ffe9a8; cursor:pointer; color:#3d1c00;
+    background:linear-gradient(180deg,#ffd23c,#f08a12); box-shadow:0 12px 32px #f08a1266, inset 0 2px 0 #fffb;
+    transition:transform .15s; }
+  .bigBtn:hover{ transform:scale(1.05); }
+  .stats{ display:flex; gap:14px; justify-content:center; margin-top:22px; }
+  .stat{ background:#ffffff12; border:1.5px solid #ffffff33; border-radius:14px; padding:12px 22px; min-width:132px; }
+  .stat .v{ font-size:32px; font-weight:900; color:var(--astral); }
+  .stat .k{ font-size:11px; letter-spacing:2px; color:var(--dim); font-weight:800; margin-top:2px; }
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="topbar">
+    <div id="logo">FOURFALL<small>DUEL OF THE FOUR SUITS</small></div>
+    <div style="display:flex;gap:9px">
+      <span class="pill">ROUND <b id="roundNum">1</b></span>
+      <span class="pill">SCORE <b id="scoreNum">0</b></span>
+      <span class="pill">▲ EMBER · ● TIDE · ◆ GROVE · ★ ASTRAL</span>
+    </div>
+  </div>
+
+  <!-- opponent -->
+  <div class="hero" id="foeRow" style="margin-top:10px">
+    <div class="portrait" id="foeFace">🦉</div>
+    <div class="heroInfo">
+      <div class="heroName">MOTHER UMBRA<span>THE NIGHT OWL</span></div>
+      <div class="hpbar"><div class="hpfill" id="foeHpFill"></div><div class="hptext" id="foeHpText"></div></div>
+      <div class="badges"><span class="badge shield" id="foeShield"></span><span class="badge" id="foeDeck"></span></div>
+    </div>
+    <div id="foeHand"></div>
+    <div id="intent"><span class="tag">⚠ HER NEXT MOVE</span><p id="intentText"></p></div>
+  </div>
+
+  <!-- middle table -->
+  <div id="table">
+    <div class="pile"><div class="pileCard"><div class="big">✦</div><div class="num" id="deckNum">19</div></div><label>YOUR DECK</label></div>
+    <div id="center">
+      <div id="chain"><span class="suits" id="chainSuits">—</span><span id="chainText">CHAIN ×0 · play two of a suit to resonate</span></div>
+      <div id="played"></div>
+      <div id="log"></div>
+    </div>
+    <div class="pile" id="discardPile"><div class="pileCard"><div class="big">♻</div><div class="num" id="discardNum">0</div></div><label>DISCARD</label></div>
+  </div>
+
+  <!-- player -->
+  <div id="youRow">
+    <div class="hero" style="align-items:flex-end">
+      <div class="portrait" id="youFace">🦊</div>
+      <div class="heroInfo">
+        <div class="heroName">YOU<span>THE DAWN FOX</span></div>
+        <div class="hpbar"><div class="hpfill" id="youHpFill"></div><div class="hptext" id="youHpText"></div></div>
+        <div class="badges"><span class="badge shield" id="youShield"></span><span class="badge energy" id="youEnergy"></span></div>
+      </div>
+    </div>
+    <div id="hand"></div>
+    <button id="endTurn"><div class="t">END TURN ▶</div><div class="s">SPACE · she strikes next</div></button>
+  </div>
+  <div id="hint">Click a card (or press <b>1–5</b>) · same suit in a row = <b>CHAIN</b>: every link adds <b>+3</b> power · <b>R</b> restart</div>
+</div>
+
+<!-- title / rules -->
+<div class="overlay" id="titleScreen">
+  <div class="panel">
+    <h1>FOURFALL</h1>
+    <div class="sub">DUEL OF THE FOUR SUITS</div>
+    <div class="suitRow">
+      <div class="suitBox suit-ember"><div class="ic">▲🔥</div><h4>EMBER</h4><p>Raw fire damage.<br>Burn her down fast.</p></div>
+      <div class="suitBox suit-tide"><div class="ic">●🌊</div><h4>TIDE</h4><p>Shield &amp; control.<br>Block her big hits.</p></div>
+      <div class="suitBox suit-grove"><div class="ic">◆🌿</div><h4>GROVE</h4><p>Healing &amp; growth.<br>Outlast the night.</p></div>
+      <div class="suitBox suit-astral"><div class="ic">★✨</div><h4>ASTRAL</h4><p>Draw, drain &amp; energy.<br>Bend the duel.</p></div>
+    </div>
+    <p class="howto">You have <b>36 HP</b>, Mother Umbra has <b>128</b>. Each turn: <b>⚡3 energy</b>, a fresh hand of 5.
+      Her next move is always shown — plan around it. Play the <b>same suit twice in a row</b> to start a
+      <b>CHAIN</b>: every extra link adds <b>+3 power</b> to that card. From round 4 her strikes grow <b>+1 each round</b> — finish her before the deep night. First to 0 HP falls.</p>
+    <button class="bigBtn" id="startBtn">⚔ BEGIN THE DUEL</button>
+  </div>
+</div>
+
+<!-- end -->
+<div class="overlay hidden" id="endScreen">
+  <div class="panel">
+    <div style="font-size:76px" id="endIcon">🏆</div>
+    <h1 id="endTitle">DAWN BREAKS!</h1>
+    <div class="sub" id="endSub">MOTHER UMBRA FALLS — THE FOUR SUITS ARE YOURS</div>
+    <div class="stats">
+      <div class="stat"><div class="v" id="stRounds">7</div><div class="k">ROUNDS</div></div>
+      <div class="stat"><div class="v" id="stChain">×4</div><div class="k">BEST CHAIN</div></div>
+      <div class="stat"><div class="v" id="stHp">18</div><div class="k">HP LEFT</div></div>
+      <div class="stat"><div class="v" id="stScore">0</div><div class="k">SCORE</div></div>
+    </div>
+    <button class="bigBtn" id="againBtn">↻ DUEL AGAIN</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= FOURFALL — an original four-suit card duel ================= */
+const SUITS = {
+  ember:  { shape:"▲", name:"EMBER",  color:"#ff7a4d" },
+  tide:   { shape:"●", name:"TIDE",   color:"#54c2ff" },
+  grove:  { shape:"◆", name:"GROVE",  color:"#5ee887" },
+  astral: { shape:"★", name:"ASTRAL", color:"#ffd23c" },
+};
+/* kind: hit | shield | heal | drain | draw | energy ; v = base power */
+const POOL = [
+  { id:"spark",  name:"Spark Jab",      suit:"ember",  cost:0, kind:"hit",    v:4,  glyph:"🔥", n:3 },
+  { id:"lash",   name:"Cinder Lash",    suit:"ember",  cost:1, kind:"hit",    v:8,  glyph:"☄️", n:3 },
+  { id:"pyre",   name:"Pyre Crown",     suit:"ember",  cost:2, kind:"hit",    v:14, glyph:"👑", n:1 },
+  { id:"ripple", name:"Ripple Guard",   suit:"tide",   cost:0, kind:"shield", v:4,  glyph:"💧", n:3 },
+  { id:"wall",   name:"Tidal Wall",     suit:"tide",   cost:1, kind:"shield", v:9, glyph:"🌊", n:2 },
+  { id:"undertow",name:"Undertow",      suit:"tide",   cost:1, kind:"hit",    v:6,  glyph:"🌀", n:2, draw:1 },
+  { id:"moss",   name:"Moss Poultice",  suit:"grove",  cost:0, kind:"heal",   v:4,  glyph:"🌿", n:3 },
+  { id:"bloom",  name:"Dawn Bloom",     suit:"grove",  cost:1, kind:"heal",   v:8, glyph:"🌸", n:2 },
+  { id:"thorn",  name:"Thorn Snare",    suit:"grove",  cost:1, kind:"hit",    v:7,  glyph:"🌵", n:2 },
+  { id:"comet",  name:"Comet Siphon",   suit:"astral", cost:1, kind:"drain",  v:6,  glyph:"☄️", n:2 },
+  { id:"fate",   name:"Fate Ledger",    suit:"astral", cost:0, kind:"draw",   v:2,  glyph:"🔮", n:2 },
+  { id:"flare",  name:"Solar Flare",    suit:"astral", cost:1, kind:"energy", v:2,  glyph:"☀️", n:1 },
+];
+const RULES = {
+  hit:    c => `Deal <b>${c.v}</b> damage.`,
+  shield: c => `Gain <b>${c.v}</b> 🛡 Shield.`,
+  heal:   c => `Heal <b>${c.v}</b> HP.`,
+  drain:  c => `Deal <b>${c.v}</b>, heal <b>${c.v}</b>.`,
+  draw:   c => `Draw <b>${c.v}</b> cards.`,
+  energy: c => `Gain <b>+${c.v} ⚡</b> energy.`,
+};
+const INTENTS = [
+  { kind:"hit",    v:11, label:"Talon Rake — <b>11 damage</b>" },
+  { kind:"hit",    v:16, label:"Night Dive — <b>16 damage</b>" },
+  { kind:"hit",    v:22, label:"ECLIPSE STRIKE — <b>22 damage!</b> Block it!" },
+  { kind:"shield", v:12, label:"Moonfeather Veil — she gains <b>12 🛡</b>" },
+  { kind:"heal",   v:10, label:"Roost &amp; Mend — she heals <b>10 HP</b>" },
+  { kind:"hit",    v:8,  label:"Peck Barrage — <b>8 damage</b>, twice over" , twice:true},
+];
+
+/* seeded RNG so screenshots & sims are reproducible */
+let seed = 1;
+function rng(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+let G = null;
+function newGame(s){
+  seed = s || Math.floor(Math.random()*1e9) + 1;
+  const deck = [];
+  for(const c of POOL) for(let i=0;i<c.n;i++) deck.push({...c});
+  G = { deck: shuffle(deck), hand:[], discard:[], played:[],
+        you:{hp:36,max:36,shield:0,energy:3}, foe:{hp:128,max:128,shield:0},
+        round:1, score:0, chainSuit:null, chain:0, bestChain:0, over:false, intent:null };
+  G.intent = pickIntent();
+  drawCards(5);
+  return G;
+}
+function pickIntent(){
+  const r = rng();
+  if(G && G.round >= 3 && r < 0.16) return INTENTS[2];       /* eclipse */
+  if(r < 0.78) return INTENTS[Math.floor(rng()*2)];          /* plain hits */
+  return INTENTS[3 + Math.floor(rng()*3)];                   /* veil / mend / peck */
+}
+function drawCards(n){
+  for(let i=0;i<n;i++){
+    if(!G.deck.length){ G.deck = shuffle(G.discard); G.discard = []; }
+    if(G.deck.length && G.hand.length < 8) G.hand.push(G.deck.pop());
+  }
+}
+function hurt(who, dmg){
+  const blocked = Math.min(who.shield, dmg);
+  who.shield -= blocked; who.hp = Math.max(0, who.hp - (dmg - blocked));
+  return dmg - blocked;
+}
+/* play hand[i]; returns a log line, or null if illegal */
+function playCard(i){
+  if(G.over) return null;
+  const c = G.hand[i];
+  if(!c || c.cost > G.you.energy) return null;
+  G.hand.splice(i,1); G.you.energy -= c.cost;
+  G.chain = (G.chainSuit === c.suit) ? G.chain + 1 : 1;
+  G.chainSuit = c.suit; G.bestChain = Math.max(G.bestChain, G.chain);
+  const bonus = (G.chain - 1) * 3, power = c.v + bonus;
+  let line = "";
+  if(c.kind === "hit"){ const d = hurt(G.foe, power); line = `${c.glyph} <b>${c.name}</b> hits for <b>${d}</b>${bonus?` (chain +${bonus})`:""}.`; G.score += d * 10; }
+  if(c.kind === "shield"){ G.you.shield += power; line = `${c.glyph} <b>${c.name}</b>: +<b>${power} 🛡</b> shield.`; }
+  if(c.kind === "heal"){ const h = Math.min(G.you.max - G.you.hp, power); G.you.hp += h; line = `${c.glyph} <b>${c.name}</b> heals <b>${h} HP</b>.`; }
+  if(c.kind === "drain"){ const d = hurt(G.foe, power); G.you.hp = Math.min(G.you.max, G.you.hp + power);
+    line = `${c.glyph} <b>${c.name}</b> drains <b>${d}</b> life into you.`; G.score += d * 10; }
+  if(c.kind === "draw"){ drawCards(power); line = `${c.glyph} <b>${c.name}</b>: draw <b>${power}</b> cards.`; }
+  if(c.kind === "energy"){ G.you.energy += power; line = `${c.glyph} <b>${c.name}</b>: +<b>${power} ⚡</b> energy.`; }
+  if(c.draw){ drawCards(c.draw); line += ` Draw ${c.draw}.`; }
+  G.played.push(c); G.discard.push(c);
+  if(G.foe.hp <= 0){ G.over = true; G.won = true; G.score += 500 + G.you.hp * 15; }
+  return line;
+}
+function endTurn(){
+  if(G.over) return "";
+  G.discard.push(...G.hand); G.hand = []; G.played = [];
+  G.chain = 0; G.chainSuit = null;
+  const it = G.intent; let line = "";
+  if(it.kind === "hit"){
+    const rage = Math.max(0, G.round - 3);   /* she grows bolder late */
+    let total = hurt(G.you, it.v + rage);
+    if(it.twice) total += hurt(G.you, it.v + rage);
+    line = `🦉 Mother Umbra strikes — you take <b>${total} damage</b>.`;
+  } else if(it.kind === "shield"){ G.foe.shield += it.v; line = `🦉 She veils herself: +<b>${it.v} 🛡</b>.`; }
+  else { G.foe.hp = Math.min(G.foe.max, G.foe.hp + it.v); line = `🦉 She mends <b>${it.v} HP</b>.`; }
+  if(G.you.hp <= 0){ G.over = true; G.won = false; return line; }
+  G.round++; G.you.shield = 0; G.you.energy = 3; G.intent = pickIntent(); drawCards(5);
+  return line;
+}
+
+/* ================= rendering ================= */
+const $ = id => document.getElementById(id);
+let audioCtx = null;
+function blip(f){ try{
+  audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = f; o.type = "triangle";
+  g.gain.setValueAtTime(.12, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + .18);
+  o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + .2);
+}catch(e){} }
+function floater(text, color, anchorId){
+  const r = $(anchorId).getBoundingClientRect(), el = document.createElement("div");
+  el.className = "floater"; el.textContent = text; el.style.color = color;
+  el.style.left = (r.left + r.width/2 - 30) + "px"; el.style.top = (r.top - 6) + "px";
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1100);
+}
+function cardHTML(c, i){
+  const s = SUITS[c.suit];
+  const chainNext = G.chainSuit === c.suit && G.chain >= 1;
+  return `<div class="card suit-${c.suit} ${c.cost > G.you.energy ? "cant" : ""}" data-i="${i}" title="Press ${i+1}">
+    <div class="cost">${c.cost}</div><div class="suitTag" style="color:${s.color}">${s.shape}</div>
+    <h3>${c.name}</h3>
+    <div class="art"><span class="glyph">${c.glyph}</span></div>
+    <div class="rules">${RULES[c.kind](c)}${c.draw ? " Draw <b>1</b>." : ""}
+      ${chainNext ? `<br><span style="color:#ffe27a">» CHAIN +${G.chain*3} now!</span>` : ""}</div>
+    <div class="foot"><span>${s.shape} ${s.name}</span><span>[${i+1}]</span></div></div>`;
+}
+function render(logLine){
+  $("roundNum").textContent = G.round;
+  $("scoreNum").textContent = G.score;
+  $("foeHpFill").style.width = (100 * G.foe.hp / G.foe.max) + "%";
+  $("foeHpText").textContent = `❤ ${G.foe.hp} / ${G.foe.max}`;
+  $("youHpFill").style.width = (100 * G.you.hp / G.you.max) + "%";
+  $("youHpText").textContent = `❤ ${G.you.hp} / ${G.you.max}`;
+  $("foeShield").textContent = `🛡 Shield ${G.foe.shield}`;
+  $("foeDeck").textContent = `🂠 Her hand: 5 cards`;
+  $("youShield").textContent = `🛡 Shield ${G.you.shield}`;
+  $("youEnergy").textContent = `⚡ Energy ${G.you.energy} / 3`;
+  $("intentText").innerHTML = G.intent.label;
+  $("foeHand").innerHTML = `<div class="back"></div>`.repeat(5);
+  $("deckNum").textContent = G.deck.length;
+  $("discardNum").textContent = G.discard.length;
+  const s = G.chainSuit ? SUITS[G.chainSuit] : null;
+  $("chainSuits").textContent = s ? s.shape.repeat(Math.min(G.chain,5)) : "—";
+  $("chainSuits").style.color = s ? s.color : "";
+  $("chainText").textContent = G.chain >= 2
+    ? `» ${s.name} CHAIN ×${G.chain} — next ${s.name} card gets +${G.chain*3}!`
+    : G.chain === 1 ? `${s.name} played — one more ${s.shape} starts a CHAIN (+3)`
+    : "CHAIN ×0 · play two of a suit in a row to resonate (+3 each link)";
+  $("chain").classList.toggle("hot", G.chain >= 2);
+  $("played").innerHTML = G.played.map(c =>
+    `<div class="playedCard suit-${c.suit}"><div class="pv">${c.v}</div><div class="pn">${c.name}</div>
+     <div class="ps" style="color:${SUITS[c.suit].color}">${SUITS[c.suit].shape}</div></div>`).join("");
+  $("hand").innerHTML = G.hand.map(cardHTML).join("");
+  if(logLine) $("log").innerHTML = logLine;
+  document.querySelectorAll(".card").forEach(el =>
+    el.addEventListener("click", () => tryPlay(+el.dataset.i)));
+}
+function tryPlay(i){
+  const before = G.foe.hp, line = playCard(i);
+  if(!line){ blip(140); return; }
+  blip(420 + G.chain * 90);
+  render(line);
+  if(G.foe.hp < before){ floater("-" + (before - G.foe.hp), "#ff8a5c", "foeFace");
+    $("foeRow").classList.remove("shake"); void $("foeRow").offsetWidth; $("foeRow").classList.add("shake"); }
+  if(G.over) setTimeout(showEnd, 650);
+}
+function showEnd(){
+  $("endIcon").textContent = G.won ? "🏆🌅" : "🦉🌑";
+  $("endTitle").textContent = G.won ? "DAWN BREAKS!" : "THE NIGHT WINS…";
+  $("endSub").textContent = G.won
+    ? "MOTHER UMBRA FALLS — THE FOUR SUITS ARE YOURS"
+    : "MOTHER UMBRA KEEPS THE SKY — CHAIN HARDER NEXT TIME";
+  $("stRounds").textContent = G.round;
+  $("stChain").textContent = "×" + G.bestChain;
+  $("stHp").textContent = G.you.hp;
+  $("stScore").textContent = G.score;
+  $("endScreen").classList.remove("hidden");
+}
+$("endTurn").addEventListener("click", () => {
+  if(G.over) return;
+  const before = G.you.hp, line = endTurn(); blip(220); render(line);
+  if(G.you.hp < before) floater("-" + (before - G.you.hp), "#ff6b6b", "youFace");
+  if(G.over) setTimeout(showEnd, 650);
+});
+$("startBtn").addEventListener("click", () => { $("titleScreen").classList.add("hidden"); blip(660); });
+$("againBtn").addEventListener("click", () => {
+  $("endScreen").classList.add("hidden"); newGame();
+  render("🦊 A new duel! Play a card — chain a suit to resonate.");
+});
+document.addEventListener("keydown", e => {
+  if(e.key >= "1" && e.key <= "5") tryPlay(+e.key - 1);
+  else if(e.key === " " || e.key.toLowerCase() === "e"){ e.preventDefault(); $("endTurn").click(); }
+  else if(e.key.toLowerCase() === "r"){ $("endScreen").classList.add("hidden");
+    $("titleScreen").classList.add("hidden"); newGame(); render("🦊 A new duel! Play a card."); }
+});
+
+/* ================= screenshot presets & headless sim =================
+   ?shot=table|chain|win|title  deterministic mid-game states, real renders.
+   ?sim=500                     greedy-bot balance check, result in <title>. */
+const params = new URLSearchParams(location.search);
+function preset(name){
+  newGame(20261218);
+  $("titleScreen").classList.add("hidden");
+  if(name === "title"){ $("titleScreen").classList.remove("hidden"); render(); return; }
+  /* hand-pick a readable, colourful opening hand from the pool */
+  const pick = id => ({...POOL.find(c => c.id === id)});
+  G.hand = [pick("lash"), pick("wall"), pick("bloom"), pick("comet"), pick("spark")];
+  G.deck = G.deck.slice(0, 17); G.discard = [pick("moss"), pick("ripple")];
+  G.round = 3; G.score = 340; G.foe.hp = 82; G.you.hp = 27; G.you.shield = 5;
+  G.intent = INTENTS[2];
+  if(name === "chain"){
+    G.hand = [pick("pyre"), pick("wall"), pick("bloom"), pick("fate"), pick("thorn")];
+    G.played = [pick("spark"), pick("lash")]; G.discard.push(...G.played);
+    G.chainSuit = "ember"; G.chain = 2; G.bestChain = 2; G.you.energy = 2;
+    G.foe.hp = 69; G.score = 520;
+    render("🔥 <b>Cinder Lash</b> hits for <b>11</b> (chain +3). One more ▲ EMBER card — <b>Pyre Crown</b> would land for <b>20</b>!");
+    return;
+  }
+  if(name === "win"){
+    G.foe.hp = 0; G.you.hp = 18; G.round = 7; G.bestChain = 4; G.score = 1490; G.over = true; G.won = true;
+    render("☄️ <b>Pyre Crown</b> lands for <b>23</b> — the night owl falls!");
+    showEnd(); return;
+  }
+  render("🦉 She telegraphs an <b>ECLIPSE STRIKE (22)</b>. Block with ● TIDE, heal with ◆ GROVE — or race her down with ▲ EMBER.");
+}
+function simulate(n){
+  let wins = 0, rounds = 0;
+  for(let g = 0; g < n; g++){
+    newGame(1000 + g * 7919);
+    let guard = 0;
+    while(!G.over && guard++ < 60){
+      /* greedy bot: chain first, block big hits, else biggest affordable play */
+      let acted = true;
+      while(acted && !G.over){
+        acted = false;
+        const idx = G.hand.map((c,i) => [c,i]).filter(([c]) => c.cost <= G.you.energy);
+        if(!idx.length) break;
+        idx.sort((a,b) => {
+          const score = ([c]) => (c.suit === G.chainSuit ? 100 : 0)
+            + (G.intent.kind === "hit" && G.intent.v >= 10 && c.kind === "shield" ? 60 : 0)
+            + (G.you.hp < 16 && (c.kind === "heal" || c.kind === "drain") ? 50 : 0)
+            + c.v;
+          return score(b) - score(a);
+        });
+        if(playCard(idx[0][1])) acted = true;
+      }
+      if(!G.over) endTurn();
+    }
+    if(G.won) wins++;
+    rounds += G.round;
+  }
+  return { games:n, winRate:+(100*wins/n).toFixed(1), avgRounds:+(rounds/n).toFixed(1) };
+}
+if(params.has("sim")){
+  const r = simulate(+params.get("sim") || 200);
+  document.title = "SIM " + JSON.stringify(r);
+  document.body.innerHTML = "<pre>" + JSON.stringify(r) + "</pre>";
+} else if(params.has("shot")){
+  preset(params.get("shot"));
+} else {
+  newGame();
+  render("🦊 Your move. Chain a suit for +3 power a link — and mind her telegraphed strike.");
+}
+</script>
+</body>
+</html>
